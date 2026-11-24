@@ -203,13 +203,6 @@ neo_hall_first:
   sensor: binary_sensor.dev400_switch1
   entity_ctrl: light.dev400
 
-# Living Room ambient and motion controller
-neo_living:
-  module: neo_combined
-  class: NeoCombined
-  sensor: binary_sensor.dev406_switch1
-  entity_ctrl: light.dev406
-
 # Hall room ground floor ambient and motion controller
 neo_hall_ground:
   module: neo_combined
@@ -220,6 +213,14 @@ neo_hall_ground:
 # -----------------------------------------------------
 # Govee Combined Controller
 # -----------------------------------------------------
+# Dining room table lamp, replaces dev406; ambient only, no motion sensor yet
+govee_dining_table_lamp:
+  module: govee_combined
+  class: GoveeCombined
+  entity_ctrl: light.esszimmer_govee_table_lamp_2
+  brightness_ambi: 125
+  sunset_offset: -15
+
 govee_garden_terrace_floor:
   module: govee_combined
   class: GoveeCombined
@@ -307,7 +308,7 @@ switch_emergency:
     - light.dev80_l1
     - light.dev80_l3
     - light.dev80_l2
-    - light.dev406
+    - light.esszimmer_govee_table_lamp_2
     # Garden entities
     - light.dev50_r5
     - light.dev50_r3
@@ -371,7 +372,7 @@ nightly_reset:
     - light.dev80_l1
     - light.dev80_l3
     - light.dev80_l2
-    - light.dev406
+    - light.esszimmer_govee_table_lamp_2
     # Garden entities
     - light.dev50_r5
     - light.dev50_r3
