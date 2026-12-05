@@ -35,8 +35,12 @@ batt_sensor: sensor data that can be zero
 Release Notes
 
 Version 1.0:
-    Initial Version adapted from: 
+    Initial Version adapted from:
     https://github.com/AppDaemon/appdaemon/blob/dev/conf/example_apps/motion_lights.py
+Version 1.1:
+    Battery states with decimals are accepted. A non numeric battery state (e.g. unavailable)
+    is handled like an empty battery, because the window sensor is then most likely not
+    working either: window control is disabled and the power plug turned on.
 """
 
 from appdaemon.appdaemon import AppDaemon
@@ -80,11 +84,14 @@ class ExtractHoodCtrl(hass.Hass):
             # register callback for battery change updates
             self.listen_state(self.batt_change_callback, self.batt_sensor)
             # read initial state and based on the fill rate enable control
-            self.battery_fill_state = float(self.get_state(self.batt_sensor))
+            self.battery_fill_state = self.read_battery_state(self.get_state(self.batt_sensor))
             self.log(f"Initial Batt state: {self.battery_fill_state}%")
             if self.battery_fill_state > self.MIN_BATT_FILL_STATE:
                 self.window_control_enabled = True
                 self.log(f"Initial Battery fill state is above min. value.")
+            else:
+                self.log("Initial Battery fill state too low or not readable, window control disabled")
+                self.turn_on_power_plug()
 
 
     def window_open_callback(self, _entity, _attribute, _old, _new, _kwargs):
@@ -118,11 +125,21 @@ class ExtractHoodCtrl(hass.Hass):
             self.turn_off(self.power_plug)
 
 
+    def read_battery_state(self, state):
+        """Return the battery fill state in percent, 0 if the state is not readable
+        """
+        try:
+            return float(state)
+        except (TypeError, ValueError):
+            self.log(f"Battery state not readable: {state}, handled as empty battery")
+            return 0.0
+
+
     def batt_change_callback(self, entity, attribute, old, new, kwargs):
         """This function is a callback on battery state filling
         """
-        self.log(f"Battery changed: {self.batt_sensor}. Old: {int(old)} -> New: {int(new)}")
-        self.battery_fill_state = float(new)
+        self.log(f"Battery changed: {self.batt_sensor}. Old: {old} -> New: {new}")
+        self.battery_fill_state = self.read_battery_state(new)
         if self.battery_fill_state < self.MIN_BATT_FILL_STATE: # validate battery level
             # battery level to low, turn on the power plug and disable window control
             self.window_control_enabled = False

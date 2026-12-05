@@ -32,9 +32,17 @@ Release Notes
 
 Version 1.0:
   Initial version of app
+Version 1.1:
+  Schedule the 22:00 switch off daily in initialize, so it survives restarts of
+  AppDaemon or Home Assistant. Turn the light on immediately when the app starts
+  between sunset and 22:00.
 """
+import datetime
+
 from appdaemon.appdaemon import AppDaemon
 import appdaemon.plugins.hass.hassapi as hass
+
+OFF_TIME = datetime.time(22, 0, 0)
 
 class AmbientLight(hass.Hass):
     """Ambient light control class
@@ -62,25 +70,30 @@ class AmbientLight(hass.Hass):
             self.entity_ctrl = self.args["entity_ctrl"]
             self.log("ambi light application initialized...")
             self.run_at_sunset(self.sunset_callback, offset = self.sunset_offset * 60)
+            self.timer_handle = self.run_daily(self.light_timer_callback, OFF_TIME)
+            # restart after sunset: the sunset event of today is already gone
+            if self.sun_down() and datetime.time(12, 0, 0) <= self.time() < OFF_TIME:
+                self.log("Started after sunset, turning on ambient light now")
+                self.run_in(self.sunset_callback, 0)
         else:
             self.log("ambi light no entity detected...")
 
     def sunset_callback(self, _kwargs):
         """Sunset event callback function
         """
+        if self.time() >= OFF_TIME:
+            self.log("Sunset after switch off time, skipping ambient light")
+            return
         if self.entity_ctrl is not None:
             self.log(f"Turning {self.entity_ctrl} on")
             self.turn_on(self.entity_ctrl)
-            self.timer_handle = None
-            self.timer_handle = self.run_at(self.light_timer_callback, "22:00:00")
 
     def light_timer_callback(self, _kwargs):
-        """Timer callback
+        """Daily switch off callback
         """
         if self.entity_ctrl is not None:
             self.log(f"Turning {self.entity_ctrl} off")
             self.turn_off(self.entity_ctrl)
-            self.timer_handle = None
 
     def switch_trigger_callback(self, _entity, _attribute, old, new, _kwargs):
         """Callback function for switch trigger

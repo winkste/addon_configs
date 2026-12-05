@@ -1,17 +1,24 @@
 """
 AppDaemon Class: GoveeCombined
 Author: AI Collaborator
-Version: 2.1
+Version: 2.2
 
 Description:
     A rock-solid lighting controller that manages GU10 groups based on:
     1. Motion: Increases brightness when movement is detected.
     2. Ambient (Sunset): Maintains a base level of light from sunset until a fixed time (22:00).
     3. Manual Bypass (Optional): An input_boolean that stops the automation if turned ON manually.
+
+Version 2.2:
+    The 22:00 end of ambient mode is scheduled daily in initialize, so it survives restarts
+    of AppDaemon or Home Assistant. Ambient mode starts immediately when the app starts
+    between sunset and 22:00.
 """
 
 import appdaemon.plugins.hass.hassapi as hass
 import datetime
+
+AMBI_END_TIME = datetime.time(22, 0, 0)
 
 class GoveeCombined(hass.Hass):
     """Combined controller for motion and ambient lighting. State-callback free to prevent Matter race conditions."""
@@ -42,6 +49,12 @@ class GoveeCombined(hass.Hass):
         # Register Sunset
         if self.entity_ctrl:
             self.run_at_sunset(self.sunset_callback, offset=self.sunset_offset * 60)
+            self.ambi_timer = self.run_daily(self.end_ambient_callback, AMBI_END_TIME)
+            # Restart after sunset: the sunset event of today is already gone
+            started_after_sunset = datetime.time(12, 0, 0) <= self.time() < AMBI_END_TIME
+            if self._is_real_sun_down() and started_after_sunset:
+                self.log("Started after sunset, starting Ambient Mode now.")
+                self.run_in(self.sunset_callback, 0)
         else:
             self.error("No entity_ctrl specified. The app has nothing to control.")
 
@@ -93,16 +106,13 @@ class GoveeCombined(hass.Hass):
 
     def sunset_callback(self, kwargs):
         """Handle sunset event to start ambient mode, with solstice protection."""
-        if self.time() >= datetime.time(22, 0, 0):
+        if self.time() >= AMBI_END_TIME:
             self.log("Sunset triggered AFTER 22:00. Skipping Ambient Mode activation for tonight.")
             self.ambi_active = False
             return
 
         self.log("Sunset triggered")
         self.ambi_active = True
-        if self.ambi_timer:
-            self.cancel_timer(self.ambi_timer)
-        self.ambi_timer = self.run_at(self.end_ambient_callback, "22:00:00")
 
         if self._is_bypass_active():
             self.log("Manual bypass active. Skipping Ambient Mode activation.")
@@ -112,9 +122,10 @@ class GoveeCombined(hass.Hass):
 
     def end_ambient_callback(self, kwargs):
         """End ambient mode and turn off light if no motion is active."""
+        if not self.ambi_active:
+            return
         self.log("22:00 reached: Ending Ambient Mode.")
         self.ambi_active = False
-        self.ambi_timer = None
 
         if self._is_bypass_active():
             return

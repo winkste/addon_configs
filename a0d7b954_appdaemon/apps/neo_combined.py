@@ -49,12 +49,20 @@ entity_ctrl: list of entity to control when detecting motion, can be a light, sc
 Release Notes
 
 Version 1.0:
-    Initial Version adapted from: 
+    Initial Version adapted from:
     https://github.com/AppDaemon/appdaemon/blob/dev/conf/example_apps/motion_lights.py
+Version 1.1:
+    Schedule the 22:00 end of the ambient time daily in initialize, so it survives
+    restarts of AppDaemon or Home Assistant. Start the ambient time immediately when
+    the app starts between sunset and 22:00.
 """
+
+import datetime
 
 from appdaemon.appdaemon import AppDaemon
 import appdaemon.plugins.hass.hassapi as hass
+
+AMBI_END_TIME = datetime.time(22, 0, 0)
 
 
 class NeoCombined(hass.Hass):
@@ -83,6 +91,11 @@ class NeoCombined(hass.Hass):
             self.entity_ctrl = self.args["entity_ctrl"]
             # subscribe callback to sunset event
             self.run_at_sunset(self.sunset_callback, offset = self.sunset_offset * 60)
+            self.ambi_timer = self.run_daily(self.ambi_timer_callback, AMBI_END_TIME)
+            # restart after sunset: the sunset event of today is already gone
+            if self.sun_down() and datetime.time(12, 0, 0) <= self.time() < AMBI_END_TIME:
+                self.log("Started after sunset, starting ambient time now")
+                self.run_in(self.sunset_callback, 0)
         else:
             self.log("No entity specified, just logging")
 
@@ -124,23 +137,21 @@ class NeoCombined(hass.Hass):
         """Callback function for sunset event
         """
         self.log("--- Sunset detected ----")
+        if self.time() >= AMBI_END_TIME:
+            self.log("Sunset after ambient end time, skipping ambient light")
+            return
         self.ambi_time = True
         self.turn_on_ambi_light()
-        if self.ambi_timer is not None:
-            if self.timer_running(self.ambi_timer):
-                self.cancel_timer(self.ambi_timer)
-            self.ambi_timer = None
-        self.ambi_timer = self.run_at(self.ambi_timer_callback, "22:00:00")
 
 
     def ambi_timer_callback(self, _kwargs):
-        """Ambient light timer callback function
+        """Daily end of ambient time callback function
         """
+        if not self.ambi_time:
+            return
         self.ambi_time = False
         self.log("Ambient timer callback")
         self.turn_off_ambi_light()
-        if self.ambi_timer is not None:
-            self.ambi_timer = None
 
 
     def turn_on_ambi_light(self):
