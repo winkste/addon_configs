@@ -1,0 +1,72 @@
+#
+# Living room dashboard, based on the "Wohnzimmer" view of the Lovelace dashboard Home2
+# (lovelace_home.yaml). Open it at http://<home-assistant>:5050/Wohnzimmer
+#
+title: Wohnzimmer
+widget_dimensions: [120, 120]
+widget_margins: [5, 5]
+columns: 6
+
+# Header
+title:
+    widget_type: label
+    text: Wohnzimmer
+
+clock:
+    widget_type: clock
+
+# Living room lights
+lampe_pc:
+    widget_type: switch
+    entity: switch.plugsg3_7
+    title: Lampe PC
+    icon_on: mdi-desk-lamp
+    icon_off: mdi-desk-lamp
+
+schrank_links:
+    widget_type: light
+    entity: light.dev80_l1
+    title: Schrank links
+
+schrank_mitte:
+    widget_type: light
+    entity: light.dev80_l3
+    title: Schrank mitte
+
+schrank_rechts:
+    widget_type: light
+    entity: light.dev80_l2
+    title: Schrank rechts
+
+# Dining room
+tischlampe:
+    widget_type: light
+    entity: light.esszimmer_govee_table_lamp_2
+    title: Tischlampe
+    icon_on: mdi-lamp
+    icon_off: mdi-lamp
+
+esszimmer_fenster:
+    widget_type: switch
+    entity: switch.lidl_relay4
+    title: Esszimmer Fenster
+    icon_on: mdi-power-plug
+    icon_off: mdi-power-plug-off
+
+esszimmer_tuer:
+    widget_type: switch
+    entity: switch.plugsg3_8
+    title: Esszimmer Tür
+    icon_on: mdi-power-plug
+    icon_off: mdi-power-plug-off
+
+# TV
+fernseher:
+    widget_type: media_player
+    entity: media_player.70pus8555_12
+    title: Fernseher Wohnzimmer
+
+layout:
+    - title(4x1), clock(2x1)
+    - lampe_pc, schrank_links, schrank_mitte, schrank_rechts, tischlampe, spacer
+    - esszimmer_fenster, esszimmer_tuer, fernseher(4x2)
