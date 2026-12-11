@@ -7,8 +7,8 @@ widget_dimensions: [120, 120]
 widget_margins: [5, 5]
 columns: 6
 
-# Header
-title:
+# Header (widget must not be named "title", that key is the dashboard title)
+header:
     widget_type: label
     text: Wohnzimmer
 
@@ -67,6 +67,6 @@ fernseher:
     title: Fernseher Wohnzimmer
 
 layout:
-    - title(4x1), clock(2x1)
+    - header(4x1), clock(2x1)
     - lampe_pc, schrank_links, schrank_mitte, schrank_rechts, tischlampe, spacer
     - esszimmer_fenster, esszimmer_tuer, fernseher(4x2)
